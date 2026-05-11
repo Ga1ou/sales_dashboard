@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>銷售分析儀表板</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f1117;--surface:#181c27;--surface2:#1e2332;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --text:#e8eaf0;--muted:#7a7f94;--hint:#2a2f45;
+  --accent:#4f8ef7;--green:#34c97b;--red:#f25f5c;
+  --amber:#f4a535;--purple:#a78bfa;--teal:#2dd4bf;
+  --font:'DM Sans',sans-serif;--mono:'DM Mono',monospace;
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;padding:2rem}
+
+/* Upload */
+#uploadScreen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;gap:1.25rem}
+#dropZone{width:100%;max-width:540px;border:1.5px dashed var(--border2);border-radius:18px;padding:2.5rem 2rem;text-align:center;cursor:pointer;transition:border-color .2s,background .2s}
+#dropZone:hover,#dropZone.drag{border-color:var(--accent);background:rgba(79,142,247,0.05)}
+#dropZone h2{font-size:1.05rem;font-weight:500;margin:.75rem 0 .4rem}
+#dropZone p{font-size:.8rem;color:var(--muted);line-height:1.7}
+#fileInput{display:none}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:.5rem 1.2rem;border-radius:8px;font-size:.82rem;font-weight:500;background:var(--surface2);border:.5px solid var(--border2);color:var(--text);cursor:pointer;transition:background .15s;font-family:var(--font)}
+.btn:hover{background:rgba(255,255,255,0.08)}
+.file-list{width:100%;max-width:540px;display:flex;flex-direction:column;gap:8px}
+.file-chip{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:.5px solid var(--border2);border-radius:8px;padding:.45rem 1rem;font-size:.8rem}
+.file-chip span{color:var(--muted);font-family:var(--mono);font-size:.7rem}
+.chip-rm{background:none;border:none;color:var(--muted);cursor:pointer;font-size:1rem;padding:0 0 0 8px}
+.chip-rm:hover{color:var(--red)}
+#analyzeBtn{padding:.65rem 2rem;border-radius:10px;font-size:.9rem;font-weight:600;background:var(--accent);border:none;color:#fff;cursor:pointer;font-family:var(--font);transition:opacity .15s}
+#analyzeBtn:hover{opacity:.85}
+#analyzeBtn:disabled{opacity:.35;cursor:not-allowed}
+.err{color:var(--red);font-size:.8rem}
+
+/* Dashboard */
+#dashboard{display:none}
+header{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:1.75rem;padding-bottom:1.25rem;border-bottom:.5px solid var(--border)}
+header h1{font-size:1.2rem;font-weight:600;letter-spacing:-.01em}
+header p{font-size:.76rem;color:var(--muted);margin-top:3px}
+.period-badge{font-size:.7rem;font-family:var(--mono);background:var(--surface2);border:.5px solid var(--border);border-radius:6px;padding:3px 10px;color:var(--muted)}
+.reset-btn{font-size:.72rem;padding:4px 10px;border-radius:6px;background:none;border:.5px solid var(--border2);color:var(--muted);cursor:pointer;font-family:var(--font)}
+.reset-btn:hover{border-color:var(--red);color:var(--red)}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:1.5rem}
+.kpi{background:var(--surface);border:.5px solid var(--border);border-radius:12px;padding:1rem 1.2rem}
+.kpi .lbl{font-size:.7rem;color:var(--muted);margin-bottom:5px;letter-spacing:.04em}
+.kpi .val{font-size:1.55rem;font-weight:600;letter-spacing:-.02em}
+.kpi .sub{font-size:.7rem;color:var(--muted);margin-top:2px}
+.kpi.hi .val{color:var(--accent)}
+
+.section-title{font-size:.72rem;font-weight:500;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin:1.75rem 0 .75rem}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px}
+.card{background:var(--surface);border:.5px solid var(--border);border-radius:14px;padding:1.2rem 1.4rem}
+.card-title{font-size:.75rem;font-weight:500;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;margin-bottom:1rem}
+.chart-wrap{position:relative}
+
+/* Forecast badge */
+.forecast-note{font-size:.68rem;color:var(--amber);background:rgba(244,165,53,.1);border:.5px solid rgba(244,165,53,.25);border-radius:5px;padding:2px 8px;display:inline-block;margin-bottom:.75rem}
+
+/* Potential table */
+.pot-table{width:100%;border-collapse:collapse;font-size:.78rem}
+.pot-table th{font-size:.65rem;font-weight:500;color:var(--muted);padding:6px 10px;text-align:left;border-bottom:.5px solid var(--border)}
+.pot-table td{padding:8px 10px;border-bottom:.5px solid var(--border)}
+.pot-table tr:last-child td{border-bottom:none}
+.pot-table .mono{font-family:var(--mono);font-size:.72rem}
+.score-bar{display:inline-block;height:6px;border-radius:3px;background:var(--accent);vertical-align:middle;margin-right:6px}
+.tag{display:inline-block;font-size:.62rem;padding:2px 7px;border-radius:20px;font-weight:500}
+.tag-grow{background:rgba(52,201,123,.15);color:var(--green)}
+.tag-risk{background:rgba(242,95,92,.15);color:var(--red)}
+.tag-stable{background:rgba(79,142,247,.12);color:var(--accent)}
+.tag-new{background:rgba(164,120,251,.15);color:var(--purple)}
+
+/* Cross matrix */
+.cross-table{width:100%;border-collapse:collapse;font-size:.75rem}
+.cross-table th{font-size:.63rem;font-weight:500;color:var(--muted);padding:6px 8px;text-align:center;border-bottom:.5px solid var(--border);white-space:nowrap}
+.cross-table th.rh{text-align:left}
+.cross-table td{padding:6px 8px;text-align:center;border-bottom:.5px solid var(--border)}
+.cross-table td.rh{text-align:left;color:var(--muted);font-family:var(--mono);font-size:.7rem}
+.cross-table tr:last-child td{border-bottom:none}
+.cy{color:var(--green)}
+.cn{color:var(--hint)}
+
+/* Insight */
+.insight-box{background:rgba(79,142,247,.06);border:.5px solid rgba(79,142,247,.2);border-radius:12px;padding:1rem 1.25rem;margin-top:14px}
+.insight-title{font-size:.7rem;font-weight:500;color:var(--accent);margin-bottom:8px;letter-spacing:.04em}
+.insight-box ul{list-style:none}
+.insight-box li{font-size:.78rem;color:var(--muted);padding:3px 0;line-height:1.6}
+.insight-box li::before{content:'→ ';color:var(--accent)}
+
+@media(max-width:960px){.kpi-row{grid-template-columns:repeat(2,1fr)}.grid-2,.grid-3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- ══ 上傳畫面 ══ -->
+<div id="uploadScreen">
+  <div id="dropZone">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".5">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+      <polyline points="14 2 14 8 20 8"/>
+      <line x1="12" y1="18" x2="12" y2="12"/>
+      <polyline points="9 15 12 12 15 15"/>
+    </svg>
+    <h2>拖拉 xlsx 到這裡</h2>
+    <p>
+      支援多個半年檔案同時上傳<br>
+      命名規則：<code style="color:var(--accent)">20231</code>=2023上半、<code style="color:var(--accent)">20232</code>=2023下半，以此類推<br>
+      必要欄位：送貨客戶編號、產品編號、實際出貨數量、原幣未稅金額
+    </p>
+  </div>
+  <div class="file-list" id="fileList"></div>
+  <p class="err" id="errMsg"></p>
+  <div style="display:flex;gap:12px;align-items:center">
+    <label class="btn" for="fileInput">選擇檔案</label>
+    <input type="file" id="fileInput" accept=".xlsx,.xls" multiple>
+    <button id="analyzeBtn" disabled>開始分析</button>
+  </div>
+  <p style="font-size:.72rem;color:var(--hint);text-align:center;max-width:400px;line-height:1.7">所有資料僅在瀏覽器本機處理，不會上傳至任何伺服器</p>
+</div>
+
+<!-- ══ 儀表板 ══ -->
+<div id="dashboard">
+  <header>
+    <div>
+      <h1>銷售分析儀表板</h1>
+      <p>被動元件出貨分析 · 內部決策用</p>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <span class="period-badge" id="periodBadge"></span>
+      <button class="reset-btn" id="resetBtn">重新上傳</button>
+    </div>
+  </header>
+
+  <!-- KPI -->
+  <div class="kpi-row">
+    <div class="kpi hi"><div class="lbl">總出貨金額</div><div class="val" id="kpiRev">—</div><div class="sub">USD 未稅（所有期間）</div></div>
+    <div class="kpi"><div class="lbl">客戶數</div><div class="val" id="kpiCust">—</div><div class="sub">不同送貨客戶</div></div>
+    <div class="kpi"><div class="lbl">產品種類</div><div class="val" id="kpiProd">—</div><div class="sub">不同料號</div></div>
+    <div class="kpi"><div class="lbl">分析期間數</div><div class="val" id="kpiPer">—</div><div class="sub">個半年期</div></div>
+  </div>
+
+  <!-- 趨勢 + 預測 -->
+  <div class="section-title">整體營收趨勢與 2026 預測</div>
+  <div class="card" style="margin-bottom:14px">
+    <div class="card-title">半年營收趨勢</div>
+    <div class="forecast-note">2026 預測值為線性迴歸估算，僅供參考</div>
+    <div class="chart-wrap" style="height:240px"><canvas id="cTrend" role="img" aria-label="半年營收趨勢與預測折線圖"></canvas></div>
+  </div>
+
+  <!-- 客戶分析 -->
+  <div class="section-title">客戶分析</div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">客戶貢獻度排行（Top 12）</div>
+      <div class="chart-wrap" style="height:320px"><canvas id="cCust" role="img" aria-label="客戶貢獻度橫條圖"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">客戶發展潛力評分</div>
+      <div style="overflow-y:auto;max-height:340px">
+        <table class="pot-table" id="potTable"></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 產品分析 -->
+  <div class="section-title">產品分析</div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">產品總金額排行（Top 15）</div>
+      <div class="chart-wrap" style="height:300px"><canvas id="cProdAmt" role="img" aria-label="產品金額排行"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">產品出貨數量排行（Top 15）</div>
+      <div class="chart-wrap" style="height:300px"><canvas id="cProdQty" role="img" aria-label="產品數量排行"></canvas></div>
+    </div>
+  </div>
+
+  <!-- 交叉銷售 -->
+  <div class="section-title">交叉銷售機會矩陣</div>
+  <div class="card" style="margin-bottom:14px">
+    <div class="card-title">客戶 × 明星產品　<span style="font-size:.63rem;color:var(--muted);text-transform:none;letter-spacing:0">✔ 已購買 &nbsp;· 未購買</span></div>
+    <div style="overflow-x:auto"><table class="cross-table" id="crossTable"></table></div>
+  </div>
+
+  <!-- 洞察 -->
+  <div class="insight-box">
+    <div class="insight-title">自動洞察</div>
+    <ul id="insightList"></ul>
+  </div>
+</div>
+
+<script>
+// ══ 欄位偵測對照 ══
+const COL = {
+  customer: ['送貨客戶編號','客戶編號','Customer'],
+  product:  ['產品編號','產品品號','料號','Product','品號'],
+  amount:   ['原幣未稅金額','金額','Amount','未稅金額','銷售金額'],
+  qty:      ['實際出貨數量','數量','Qty','出貨數量'],
+};
+const PALETTE = ['#4f8ef7','#34c97b','#f4a535','#f25f5c','#a78bfa',
+                 '#2dd4bf','#fb923c','#e879f9','#a3e635','#38bdf8',
+                 '#f472b6','#fbbf24','#4ade80','#60a5fa','#c084fc'];
+const charts = {};
+
+// ══ 檔名解析：20231 → { year:2023, half:1, label:'2023 H1', order:20231 } ══
+function parseFilename(name) {
+  const base = name.replace(/\.[^.]+$/, '');
+  const m = base.match(/^(\d{4})$/);
+  if (m) {
+    const year = parseInt(m[1]);
+    return { year, label: `${year}`, order: year };
+  }
+  return { year: 0, label: base, order: 0 };
+}
+
+function detectCol(headers, candidates) {
+  for (const c of candidates) if (headers.includes(c)) return c;
+  return null;
+}
+
+// ══ 解析單一 xlsx ══
+function parseXlsx(buffer, filename) {
+  const wb = XLSX.read(buffer, { type: 'array' });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+  if (!rows.length) throw new Error(`${filename} 沒有資料`);
+
+  const headers = Object.keys(rows[0]);
+  const cC = detectCol(headers, COL.customer);
+  const cP = detectCol(headers, COL.product);
+  const cA = detectCol(headers, COL.amount);
+  const cQ = detectCol(headers, COL.qty);
+  if (!cC || !cP || !cA) throw new Error(`${filename} 缺少必要欄位`);
+
+  const meta = parseFilename(filename);
+  return rows.map(r => ({
+    customer: String(r[cC]||'').trim(),
+    product:  String(r[cP]||'').trim(),
+    amount:   parseFloat(r[cA])||0,
+    qty:      cQ ? (parseFloat(r[cQ])||0) : 0,
+    ...meta,
+  })).filter(r => r.customer && r.product);
+}
+
+// ══ 線性迴歸 ══
+function linReg(pts) {
+  const n = pts.length;
+  if (n < 2) return null;
+  const xs = pts.map(p=>p.x), ys = pts.map(p=>p.y);
+  const mx = xs.reduce((a,b)=>a+b)/n, my = ys.reduce((a,b)=>a+b)/n;
+  const num = xs.reduce((s,x,i)=>s+(x-mx)*(ys[i]-my),0);
+  const den = xs.reduce((s,x)=>s+(x-mx)**2,0);
+  if (den===0) return null;
+  const slope = num/den, intercept = my - slope*mx;
+  return x => slope*x + intercept;
+}
+
+// ══ 檔案管理 ══
+const files = [];
+function addFiles(list) {
+  for (const f of list) {
+    if (!f.name.match(/\.(xlsx|xls)$/i)) continue;
+    if (!files.find(x=>x.name===f.name)) files.push(f);
+  }
+  renderFileList();
+}
+function removeFile(i) { files.splice(i,1); renderFileList(); }
+function renderFileList() {
+  document.getElementById('fileList').innerHTML = files.map((f,i)=>`
+    <div class="file-chip">
+      <div>${f.name} <span style="color:var(--muted);font-size:.68rem;margin-left:4px">${parseFilename(f.name).label}</span></div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span>${(f.size/1024).toFixed(0)} KB</span>
+        <button class="chip-rm" onclick="removeFile(${i})">✕</button>
+      </div>
+    </div>`).join('');
+  document.getElementById('analyzeBtn').disabled = files.length===0;
+  document.getElementById('errMsg').textContent='';
+}
+
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e=>{e.preventDefault();dz.classList.add('drag')});
+dz.addEventListener('dragleave', ()=>dz.classList.remove('drag'));
+dz.addEventListener('drop', e=>{e.preventDefault();dz.classList.remove('drag');addFiles(e.dataTransfer.files)});
+dz.addEventListener('click', ()=>document.getElementById('fileInput').click());
+document.getElementById('fileInput').addEventListener('change', e=>addFiles(e.target.files));
+
+document.getElementById('analyzeBtn').addEventListener('click', async ()=>{
+  document.getElementById('errMsg').textContent='';
+  let allRows=[];
+  try {
+    for (const f of files) {
+      const buf = await f.arrayBuffer();
+      allRows = allRows.concat(parseXlsx(new Uint8Array(buf), f.name));
+    }
+  } catch(e) { document.getElementById('errMsg').textContent=e.message; return; }
+  buildDashboard(allRows);
+});
+
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  files.length=0; renderFileList();
+  Object.values(charts).forEach(c=>c.destroy());
+  document.getElementById('dashboard').style.display='none';
+  document.getElementById('uploadScreen').style.display='flex';
+});
+
+// ══ 儀表板主程式 ══
+function buildDashboard(rows) {
+  document.getElementById('uploadScreen').style.display='none';
+  document.getElementById('dashboard').style.display='block';
+
+  // 期間排序
+  const periods = [...new Set(rows.map(r=>r.label))]
+    .map(l=>{ const r=rows.find(x=>x.label===l); return {label:l,order:r.order,year:r.year,half:r.half}; })
+    .sort((a,b)=>a.order-b.order);
+
+  const customers = [...new Set(rows.map(r=>r.customer))];
+  const products  = [...new Set(rows.map(r=>r.product))];
+  const totalRev  = rows.reduce((s,r)=>s+r.amount,0);
+
+  // KPI
+  document.getElementById('periodBadge').textContent = `${periods[0].label} → ${periods[periods.length-1].label}`;
+  document.getElementById('kpiRev').textContent  = '$'+Math.round(totalRev).toLocaleString();
+  document.getElementById('kpiCust').textContent = customers.length;
+  document.getElementById('kpiProd').textContent = products.length;
+  document.getElementById('kpiPer').textContent  = periods.length;
+
+  // 期間金額彙總
+  const periodRev = {};
+  periods.forEach(p=>{ periodRev[p.label]=0; });
+  rows.forEach(r=>{ periodRev[r.label]=(periodRev[r.label]||0)+r.amount; });
+
+  // 客戶 × 期間
+  const custPeriod = {};
+  customers.forEach(c=>{ custPeriod[c]={}; periods.forEach(p=>{ custPeriod[c][p.label]=0; }); });
+  rows.forEach(r=>{ custPeriod[r.customer][r.label]=(custPeriod[r.customer][r.label]||0)+r.amount; });
+
+  // 客戶總金額
+  const custTotal = {};
+  customers.forEach(c=>{ custTotal[c]=periods.reduce((s,p)=>s+(custPeriod[c][p.label]||0),0); });
+
+  // ── 圖1：趨勢折線 + 2026 預測 ──────────────────────────
+  destroyChart('cTrend');
+  const trendLabels = periods.map(p=>p.label);
+  const trendData   = periods.map(p=>Math.round(periodRev[p.label]));
+
+  // 線性迴歸：x=1,2,3...n
+  const regPts = trendData.map((y,i)=>({x:i+1,y}));
+  const predict = linReg(regPts);
+
+  // 預測 2026 年（x = n+1）
+  const n = periods.length;
+  const forecastLabels = ['2026（預測）'];
+  const forecastData   = predict
+    ? [Math.max(0,Math.round(predict(n+1)))]
+    : [null];
+
+  const allLabels = [...trendLabels, ...forecastLabels];
+
+  charts['cTrend'] = new Chart(document.getElementById('cTrend'), {
+    type:'line',
+    data:{
+      labels: allLabels,
+      datasets:[
+        {
+          label:'實際出貨',
+          data: [...trendData, null, null],
+          borderColor:'#4f8ef7', backgroundColor:'rgba(79,142,247,.1)',
+          tension:.35, pointRadius:5, pointBackgroundColor:'#4f8ef7',
+          fill:true,
+        },
+        {
+          label:'預測（線性迴歸）',
+          data: [...Array(trendData.length-1).fill(null), trendData[trendData.length-1], ...forecastData],
+          borderColor:'#f4a535', backgroundColor:'transparent',
+          borderDash:[6,4], tension:.35,
+          pointRadius:[...Array(trendData.length-1).fill(0),5,5],
+          pointBackgroundColor:'#f4a535',
+        }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{ labels:{ color:'#7a7f94', font:{family:'DM Sans',size:12} } },
+        datalabels:{ display:false },
+        tooltip:{ callbacks:{ label: ctx=>`$${ctx.parsed.y.toLocaleString()}` } },
+      },
+      scales:{
+        x:{ ticks:{color:'#7a7f94'}, grid:{color:'rgba(255,255,255,0.04)'} },
+        y:{ ticks:{color:'#7a7f94', callback:v=>'$'+v.toLocaleString()}, grid:{color:'rgba(255,255,255,0.04)'} }
+      }
+    }
+  });
+
+  // ── 圖2：客戶貢獻度橫條（含數字標籤）─────────────────
+  destroyChart('cCust');
+  const top12cust = [...customers].sort((a,b)=>custTotal[b]-custTotal[a]).slice(0,12).reverse();
+
+  charts['cCust'] = new Chart(document.getElementById('cCust'), {
+    type:'bar',
+    data:{
+      labels: top12cust,
+      datasets:[{
+        label:'總金額',
+        data: top12cust.map(c=>Math.round(custTotal[c])),
+        backgroundColor: top12cust.map((_,i)=>PALETTE[i%PALETTE.length]+'cc'),
+        borderRadius:4, borderSkipped:false,
+      }]
+    },
+    options:{
+      indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{display:false},
+        tooltip:{ callbacks:{ label: ctx=>`$${ctx.parsed.x.toLocaleString()}` } },
+      },
+      scales:{
+        x:{
+          ticks:{color:'#7a7f94', callback:v=>'$'+v.toLocaleString()},
+          grid:{color:'rgba(255,255,255,0.04)'},
+          afterDataLimits: scale=>{ scale.max = scale.max*1.18; }
+        },
+        y:{ ticks:{color:'#e8eaf0', font:{family:'DM Mono',size:11}}, grid:{display:false} }
+      },
+      animation:{
+        onComplete(e){
+          const chart = e.chart;
+          const ctx = chart.ctx;
+          ctx.save();
+          ctx.font = '500 11px DM Mono, monospace';
+          ctx.fillStyle = '#e8eaf0';
+          ctx.textBaseline = 'middle';
+          chart.data.datasets[0].data.forEach((val,i)=>{
+            const meta = chart.getDatasetMeta(0);
+            const bar = meta.data[i];
+            if (!bar) return;
+            const x = bar.x + 6;
+            const y = bar.y;
+            ctx.fillText('$'+val.toLocaleString(), x, y);
+          });
+          ctx.restore();
+        }
+      }
+    }
+  });
+
+  // ── 客戶潛力評分表 ─────────────────────────────────────
+  // 潛力分數 = 0.5 × 成長率評分 + 0.5 × 金額佔比評分
+  const p1label = periods[0].label;
+  const pLlabel = periods[periods.length-1].label;
+  const hasTrend = periods.length >= 3;
+
+  const potData = customers.map(c => {
+    const first = custPeriod[c][p1label]||0;
+    const last  = custPeriod[c][pLlabel]||0;
+    const growth = first>0 ? (last-first)/first : (last>0 ? 1 : 0);
+    const sharePct = custTotal[c]/totalRev;
+    const score = Math.round((Math.min(growth,2)/2*50) + (Math.min(sharePct,0.3)/0.3*50));
+    let tag='stable';
+    if (growth>0.3) tag='grow';
+    else if (growth<-0.1 && last===0) tag='risk';
+    else if (first===0 && last>0) tag='new';
+    return {id:c, score, growth, total:custTotal[c], tag};
+  }).sort((a,b)=>b.score-a.score);
+
+  const tagLabel = {grow:'成長中',risk:'流失風險',stable:'穩定',new:'新客戶'};
+  const tagClass = {grow:'tag-grow',risk:'tag-risk',stable:'tag-stable',new:'tag-new'};
+
+  document.getElementById('potTable').innerHTML = `
+    <thead><tr>
+      <th>客戶</th><th>潛力評分</th><th>成長率</th><th>總金額</th><th>狀態</th>
+    </tr></thead>
+    <tbody>
+    ${potData.map(d=>`<tr>
+      <td class="mono">${d.id}</td>
+      <td>
+        <span class="score-bar" style="width:${d.score}px"></span>
+        <span style="font-size:.72rem;color:var(--muted)">${d.score}</span>
+      </td>
+      <td style="color:${d.growth>=0?'var(--green)':'var(--red)'}">
+        ${d.growth>=0?'+':''}${Math.round(d.growth*100)}%
+      </td>
+      <td class="mono">$${Math.round(d.total).toLocaleString()}</td>
+      <td><span class="tag ${tagClass[d.tag]}">${tagLabel[d.tag]}</span></td>
+    </tr>`).join('')}
+    </tbody>`;
+
+  // ── 產品排行（含數字標籤）─────────────────────────────
+  const prodAmt = {}, prodQty = {}, prodBuyers = {};
+  rows.forEach(r=>{
+    prodAmt[r.product]=(prodAmt[r.product]||0)+r.amount;
+    prodQty[r.product]=(prodQty[r.product]||0)+r.qty;
+  });
+  customers.forEach(c=>{
+    const bought = new Set(rows.filter(r=>r.customer===c).map(r=>r.product));
+    bought.forEach(p=>{ if(!prodBuyers[p]) prodBuyers[p]=new Set(); prodBuyers[p].add(c); });
+  });
+
+  const top15prod = [...products].sort((a,b)=>(prodAmt[b]||0)-(prodAmt[a]||0)).slice(0,15).reverse();
+
+  function makeProdChart(id, dataArr, color, fmtFn) {
+    destroyChart(id);
+    charts[id] = new Chart(document.getElementById(id), {
+      type:'bar',
+      data:{
+        labels: top15prod,
+        datasets:[{ data:dataArr, backgroundColor:color+'aa', borderRadius:4, borderSkipped:false }]
+      },
+      options:{
+        indexAxis:'y', responsive:true, maintainAspectRatio:false,
+        plugins:{
+          legend:{display:false},
+          tooltip:{ callbacks:{ label: ctx=>`${fmtFn(ctx.parsed.x)}` } },
+        },
+        scales:{
+          x:{
+            ticks:{color:'#7a7f94', callback:fmtFn},
+            grid:{color:'rgba(255,255,255,0.04)'},
+            afterDataLimits: scale=>{ scale.max = scale.max*1.2; }
+          },
+          y:{ ticks:{color:'#e8eaf0', font:{family:'DM Mono',size:10}}, grid:{display:false} }
+        },
+        animation:{
+          onComplete(e){
+            const chart=e.chart, ctx=chart.ctx;
+            ctx.save();
+            ctx.font='500 10px DM Mono, monospace';
+            ctx.fillStyle='#e8eaf0';
+            ctx.textBaseline='middle';
+            chart.data.datasets[0].data.forEach((val,i)=>{
+              const bar=chart.getDatasetMeta(0).data[i];
+              if(!bar) return;
+              ctx.fillText(fmtFn(val), bar.x+5, bar.y);
+            });
+            ctx.restore();
+          }
+        }
+      }
+    });
+  }
+
+  makeProdChart('cProdAmt', top15prod.map(p=>Math.round(prodAmt[p]||0)), '#4f8ef7', v=>'$'+v.toLocaleString());
+  makeProdChart('cProdQty', top15prod.map(p=>Math.round(prodQty[p]||0)), '#2dd4bf', v=>v.toLocaleString()+' pcs');
+
+  // ── 交叉銷售矩陣 ─────────────────────────────────────
+  const top8prod = [...products].sort((a,b)=>(prodAmt[b]||0)-(prodAmt[a]||0)).slice(0,8);
+  const top10cust = [...customers].sort((a,b)=>custTotal[b]-custTotal[a]).slice(0,10);
+  const tbl = document.getElementById('crossTable');
+  let html = '<thead><tr><th class="rh">客戶</th>';
+  top8prod.forEach(p=>{ html+=`<th title="${p}">${p.length>12?p.slice(0,11)+'…':p}</th>`; });
+  html+='</tr></thead><tbody>';
+  top10cust.forEach(c=>{
+    const bought=new Set(rows.filter(r=>r.customer===c).map(r=>r.product));
+    html+=`<tr><td class="rh">${c}</td>`;
+    top8prod.forEach(p=>{ html+=bought.has(p)?`<td class="cy">✔</td>`:`<td class="cn">·</td>`; });
+    html+='</tr>';
+  });
+  tbl.innerHTML=html+'</tbody>';
+
+  // ── 自動洞察 ──────────────────────────────────────────
+  const insights=[];
+  const topC=potData[0];
+  insights.push(`潛力最高客戶：${topC.id}（評分 ${topC.score}），成長率 ${topC.growth>=0?'+':''}${Math.round(topC.growth*100)}%`);
+
+  const riskC=potData.filter(d=>d.tag==='risk');
+  if(riskC.length) insights.push(`流失風險客戶：${riskC.map(d=>d.id).join('、')}，最近期間無出貨紀錄`);
+
+  const newC=potData.filter(d=>d.tag==='new');
+  if(newC.length) insights.push(`新進客戶：${newC.map(d=>d.id).join('、')}，尚在開發階段`);
+
+  const topP=top15prod[top15prod.length-1];
+  insights.push(`用量最大產品：${topP}，總數量 ${Math.round(prodQty[topP]||0).toLocaleString()} pcs，金額 $${Math.round(prodAmt[topP]||0).toLocaleString()}`);
+
+  const zeroAll=top10cust.filter(c=>top8prod.every(p=>!new Set(rows.filter(r=>r.customer===c).map(r=>r.product)).has(p)));
+  if(zeroAll.length) insights.push(`${zeroAll.join('、')} 尚未購買任何明星產品，是主要交叉銷售機會`);
+
+  if(predict && forecastData[0]) {
+    const lastAct=trendData[trendData.length-1];
+    const growth26=Math.round((forecastData[0]-lastAct)/lastAct*100);
+    insights.push(`2026 預測年營收 $${forecastData[0].toLocaleString()}（較 ${periods[periods.length-1].label} 年 ${growth26>=0?'+':''}${growth26}%）`);
+  }
+
+  document.getElementById('insightList').innerHTML=insights.map(t=>`<li>${t}</li>`).join('');
+}
+
+function destroyChart(id) {
+  if(charts[id]){ charts[id].destroy(); delete charts[id]; }
+}
+</script>
+</body>
+</html>
