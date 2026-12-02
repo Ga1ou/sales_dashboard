@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="360" viewBox="0 0 1000 360" role="img" aria-labelledby="t d">
+  <title id="t">sales_dashboard</title>
+  <desc id="d">Banner: a dashboard window with a ring chart, bars and two figures.</desc>
+  <defs>
+    <clipPath id="card"><rect x="0" y="0" width="1000" height="360" rx="28"/></clipPath>
+    <style>
+      .serif { font-family: Georgia, 'Noto Serif TC', 'Noto Serif CJK TC', 'Songti TC', 'PMingLiU', serif; }
+      .sans  { font-family: 'Helvetica Neue', Helvetica, Arial, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; }
+      .mono  { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; }
+    </style>
+  </defs>
+  <g clip-path="url(#card)">
+    <rect width="1000" height="360" fill="#F7F5EF"/>
+    <circle cx="860" cy="70" r="170" fill="#CFE6DC"/><circle cx="520" cy="350" r="120" fill="#F8E6B8"/>
+<g transform="rotate(-3 733 180)"><rect x="556" y="72" width="370" height="236" rx="18" fill="#1F3B3A" opacity="0.18"/><rect x="548" y="62" width="370" height="236" rx="18" fill="#FFFFFF" stroke="#1F3B3A" stroke-width="4"/><path d="M548 104 V80 Q548 62 566 62 H900 Q918 62 918 80 V104 Z" fill="#E86A4F" stroke="#1F3B3A" stroke-width="4"/><text x="568" y="90" class="sans" font-size="16" font-weight="700" letter-spacing="2" fill="#FFFFFF">銷售分析</text><circle cx="640" cy="200" r="50" fill="none" stroke="#CFE6DC" stroke-width="26"/><circle cx="640" cy="200" r="50" fill="none" stroke="#E86A4F" stroke-width="26" stroke-dasharray="120 314" transform="rotate(-90 640 200)"/><circle cx="640" cy="200" r="50" fill="none" stroke="#E9B44C" stroke-width="26" stroke-dasharray="70 314" transform="rotate(48 640 200)"/><rect x="730" y="222" width="24" height="40" rx="5" fill="#1F3B3A"/><rect x="766" y="196" width="24" height="66" rx="5" fill="#3E8E7E"/><rect x="802" y="210" width="24" height="52" rx="5" fill="#1F3B3A"/><rect x="838" y="174" width="24" height="88" rx="5" fill="#3E8E7E"/><rect x="874" y="150" width="24" height="112" rx="5" fill="#1F3B3A"/><rect x="730" y="118" width="74" height="30" rx="8" fill="#F6DCD2"/><rect x="814" y="118" width="74" height="30" rx="8" fill="#D6E8EE"/><text x="767" y="139" text-anchor="middle" class="mono" font-size="15" font-weight="700" fill="#1F3B3A">+18%</text><text x="851" y="139" text-anchor="middle" class="mono" font-size="15" font-weight="700" fill="#1F3B3A">1,204</text></g>
+    <text x="64" y="104" class="sans" font-size="15" font-weight="700" letter-spacing="3" fill="#E86A4F">HTML · 單一檔案</text>
+    <text x="62" y="166" class="serif" font-size="44" font-weight="700" fill="#1F3B3A">sales_dashboard</text>
+    <text x="64" y="206" class="sans" font-size="21" fill="#5E7472">銷售分析儀表板，打開就能看</text>
+    <g class="sans" font-size="15" font-weight="600"><rect x="64" y="234" width="71" height="34" rx="17" fill="#F6DCD2"/><text x="100" y="256" text-anchor="middle" fill="#1F3B3A">免安裝</text><rect x="147" y="234" width="56" height="34" rx="17" fill="#CFE6DC"/><text x="175" y="256" text-anchor="middle" fill="#1F3B3A">圖表</text><rect x="215" y="234" width="86" height="34" rx="17" fill="#D6E8EE"/><text x="258" y="256" text-anchor="middle" fill="#1F3B3A">一個檔案</text></g>
+  </g>
+</svg>
